@@ -270,7 +270,7 @@ def _live_capture(
     """Drive ONE live camera through the calibration sweep (capture → frames).
 
     Composes the same public collaborators the standalone ``calibrate-capture``
-    command uses (plan-config sidecar, tenant credentials, live ISAPI client,
+    command uses (plan-config sidecar, tenant credentials, live mira-camera client,
     Postgres+MinIO sink) and delegates the sweep to the shared
     :func:`_run_calibration_capture` helper — it does not re-implement capture.
     """
@@ -281,7 +281,7 @@ def _live_capture(
     from poc_homography.domain.enums import CameraSpec
     from poc_homography.domain.vo.credential import Credential
     from poc_homography.domain.vo.survey_plan_config import SurveyPlanConfig
-    from poc_homography.infrastructure.clients.hikvision.isapi_client import HikvisionISAPIClient
+    from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
     from poc_homography.infrastructure.survey.postgres_phase_sink import PostgresPhaseSink
     from poc_homography.survey.phases.runner import SurveyPlan
 
@@ -312,7 +312,7 @@ def _live_capture(
         ip_address=cam_info["ip"],
     )
     try:
-        client = HikvisionISAPIClient.from_config(camera_config)
+        client = MiraCameraDevice.from_config(camera_config)
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1)

@@ -3,12 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
-
-from poc_homography.domain.vo._xml import find_text
-
-if TYPE_CHECKING:
-    from xml.etree.ElementTree import Element
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -22,15 +17,6 @@ class FocusState:
 
     style: str
     focus_limited: int | None
-
-    @classmethod
-    def from_element(cls, elem: Element) -> FocusState:
-        """Build :class:`FocusState` from a ``FocusConfiguration`` element."""
-        limited = find_text(elem, "focusLimited")
-        return cls(
-            style=find_text(elem, "focusStyle") or "",
-            focus_limited=int(limited) if limited is not None else None,
-        )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -59,15 +45,6 @@ class IrisState:
     level: int
     min_level: int
     max_level: int
-
-    @classmethod
-    def from_element(cls, elem: Element) -> IrisState:
-        """Build :class:`IrisState` from an ``Iris`` element."""
-        return cls(
-            level=int(find_text(elem, "IrisLevel") or 0),
-            min_level=int(find_text(elem, "minIrisLevelLimit") or 0),
-            max_level=int(find_text(elem, "maxIrisLevelLimit") or 0),
-        )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -99,15 +76,6 @@ class ExposureState:
     exposure_type: str
     overexpose_suppress: bool
 
-    @classmethod
-    def from_element(cls, elem: Element) -> ExposureState:
-        """Build :class:`ExposureState` from an ``Exposure`` element."""
-        enabled = find_text(elem, "OverexposeSuppress", "enabled")
-        return cls(
-            exposure_type=find_text(elem, "ExposureType") or "",
-            overexpose_suppress=(enabled or "").lower() == "true",
-        )
-
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
@@ -137,15 +105,6 @@ class WhiteBalanceState:
     style: str
     red: int
     blue: int
-
-    @classmethod
-    def from_element(cls, elem: Element) -> WhiteBalanceState:
-        """Build :class:`WhiteBalanceState` from a ``WhiteBalance`` element."""
-        return cls(
-            style=find_text(elem, "WhiteBalanceStyle") or "",
-            red=int(find_text(elem, "WhiteBalanceRed") or 0),
-            blue=int(find_text(elem, "WhiteBalanceBlue") or 0),
-        )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""

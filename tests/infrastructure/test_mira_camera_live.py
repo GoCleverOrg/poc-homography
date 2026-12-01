@@ -1,4 +1,4 @@
-"""Live integration tests for the Hikvision ISAPI adapter.
+"""Live integration tests for the mira-camera SDK adapter.
 
 Gated behind the ``ICO_CAMERA_IP`` environment variable: the whole module is
 skipped when it is unset, so the default ``poe test`` run stays offline. Write
@@ -18,7 +18,7 @@ import os
 
 import pytest
 
-from poc_homography.infrastructure.clients.hikvision.isapi_client import HikvisionISAPIClient
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
 pytestmark = [
     pytest.mark.integration,
@@ -30,12 +30,12 @@ pytestmark = [
 ]
 
 
-def make_live_client() -> HikvisionISAPIClient:
+def make_live_client() -> MiraCameraDevice:
     """Build a client from the ICO_CAMERA_* environment variables."""
     host = os.environ["ICO_CAMERA_IP"]
     username = os.getenv("ICO_CAMERA_USERNAME", "admin")
     password = os.getenv("ICO_CAMERA_PASSWORD", "")
-    return HikvisionISAPIClient(host, username, password)
+    return MiraCameraDevice(host, username, password)
 
 
 def test_live_get_device_info() -> None:

@@ -134,7 +134,7 @@ uv run poe test-cov      # With coverage
 #### Live camera tests
 
 The Hikvision live integration suite
-(`tests/infrastructure/test_hikvision_isapi_live.py`) talks to a real PTZ
+(`tests/infrastructure/test_mira_camera_live.py`) talks to a real PTZ
 camera and is **skipped by default**. It is gated solely on `ICO_CAMERA_IP`
 (independent of `DATABASE_URL`), so it runs whenever a camera is reachable:
 
@@ -148,11 +148,11 @@ camera and is **skipped by default**. It is gated solely on `ICO_CAMERA_IP`
 ```bash
 # Read-only suite against cam-04
 ICO_CAMERA_IP=10.107.50.5 ICO_CAMERA_USERNAME=admin ICO_CAMERA_PASSWORD=... \
-  uv run pytest tests/infrastructure/test_hikvision_isapi_live.py
+  uv run pytest tests/infrastructure/test_mira_camera_live.py
 
 # Include the physical move/restore test
 ICO_CAMERA_IP=10.107.50.5 ICO_CAMERA_WRITE=1 ICO_CAMERA_USERNAME=admin ICO_CAMERA_PASSWORD=... \
-  uv run pytest tests/infrastructure/test_hikvision_isapi_live.py
+  uv run pytest tests/infrastructure/test_mira_camera_live.py
 ```
 
 No `DATABASE_URL` is needed; the Postgres integration tests remain gated

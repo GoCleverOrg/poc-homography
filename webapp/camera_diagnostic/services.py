@@ -13,25 +13,24 @@ import socket
 import threading
 import time
 import uuid
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import cv2
-import requests
 from camera_survey.ptz import HikvisionPTZCamera, create_ptz_camera
 from django.conf import settings
+from mira_camera import (
+    CameraError,
+    CameraParseError,
+    CameraRejected,
+    CameraTimeout,
+    CameraUnauthorized,
+)
 
 from poc_homography.camera_config import get_camera_by_id, get_rtsp_url, get_tenant_credentials
-from poc_homography.infrastructure.clients.hikvision import (
-    HikvisionError,
-    HikvisionHTTPError,
-    HikvisionISAPIClient,
-    HikvisionParseError,
-    HikvisionTransportError,
-)
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -849,39 +848,23 @@ def classify_ptz_error(exception: Exception) -> CameraErrorCategory:
     """
     error_str = str(exception).lower()
 
-    # Typed adapter errors (HikvisionISAPIClient wraps all transport/HTTP/parse
-    # failures into this hierarchy, so prefer type checks over string matching).
-    if isinstance(exception, HikvisionHTTPError):
-        if exception.status_code == 401:
+    if isinstance(exception, CameraUnauthorized):
+        return CameraErrorCategory.AUTH_FAILED
+    if isinstance(exception, CameraRejected):
+        if exception.status == 401:
             return CameraErrorCategory.AUTH_FAILED
         return CameraErrorCategory.API_ERROR
-    if isinstance(exception, HikvisionParseError):
+    if isinstance(exception, CameraParseError):
         return CameraErrorCategory.INVALID_XML
-    if isinstance(exception, HikvisionTransportError):
-        # Transport wraps timeouts and connection failures alike; distinguish
-        # timeouts by message since the original exception type is not retained.
-        if "timeout" in error_str or "timed out" in error_str:
-            return CameraErrorCategory.TIMEOUT
+    if isinstance(exception, (CameraTimeout, TimeoutError)):
+        return CameraErrorCategory.TIMEOUT
+    if isinstance(exception, CameraError):
         return CameraErrorCategory.API_ERROR
 
-    # Network timeout errors (raw requests exceptions, for non-adapter callers)
-    if isinstance(exception, requests.exceptions.Timeout):
-        return CameraErrorCategory.TIMEOUT
     if "timeout" in error_str or "timed out" in error_str:
         return CameraErrorCategory.TIMEOUT
-
-    # Authentication errors
-    if isinstance(exception, requests.exceptions.HTTPError):
-        if hasattr(exception, "response") and exception.response is not None:
-            if exception.response.status_code == 401:
-                return CameraErrorCategory.AUTH_FAILED
-
     if "401" in error_str or "unauthorized" in error_str or "authentication" in error_str:
         return CameraErrorCategory.AUTH_FAILED
-
-    # XML parsing errors
-    if isinstance(exception, ET.ParseError):
-        return CameraErrorCategory.INVALID_XML
     if "xml" in error_str or "parse" in error_str:
         return CameraErrorCategory.INVALID_XML
 
@@ -906,7 +889,7 @@ def _ptz_state_to_status_dict(state: PTZState) -> dict[str, float]:
 
 
 def wait_for_stabilization(
-    ptz: HikvisionISAPIClient,
+    ptz: MiraCameraDevice,
     max_wait: float = 5.0,
     poll_interval: float = PTZ_STABILIZATION_INTERVAL,
     stable_threshold: float = PTZ_STABILIZATION_THRESHOLD,
@@ -914,7 +897,7 @@ def wait_for_stabilization(
     """Wait for PTZ position to stabilize (no change for threshold duration).
 
     Args:
-        ptz: HikvisionISAPIClient instance
+        ptz: MiraCameraDevice instance
         max_wait: Maximum time to wait for stabilization in seconds
         poll_interval: How often to check status
         stable_threshold: How long position must be unchanged to be considered stable
@@ -929,7 +912,7 @@ def wait_for_stabilization(
     while time.time() - start_time < max_wait:
         try:
             status = _ptz_state_to_status_dict(ptz.get_ptz_status())
-        except HikvisionError:
+        except CameraError:
             time.sleep(poll_interval)
             continue
 
@@ -958,12 +941,12 @@ def wait_for_stabilization(
     # Return last known status even if not fully stabilized
     try:
         return _ptz_state_to_status_dict(ptz.get_ptz_status())
-    except HikvisionError:
+    except CameraError:
         return None
 
 
 def execute_movement_test(
-    ptz: HikvisionISAPIClient,
+    ptz: MiraCameraDevice,
     pan: int = 0,
     tilt: int = 0,
     zoom: int = 0,
@@ -972,7 +955,7 @@ def execute_movement_test(
     """Execute a single movement test and return results.
 
     Args:
-        ptz: HikvisionISAPIClient instance
+        ptz: MiraCameraDevice instance
         pan: Pan speed (-100 to 100)
         tilt: Tilt speed (-100 to 100)
         zoom: Zoom speed (-100 to 100)
@@ -995,7 +978,7 @@ def execute_movement_test(
         # Get initial position
         try:
             initial_status = _ptz_state_to_status_dict(ptz.get_ptz_status())
-        except HikvisionError:
+        except CameraError:
             result["error"] = "Failed to get initial position"
             return result
 
@@ -1009,7 +992,7 @@ def execute_movement_test(
         start_time = time.time()
         try:
             ptz.move_continuous(pan_speed=pan, tilt_speed=tilt, zoom_speed=zoom)
-        except HikvisionError:
+        except CameraError:
             result["error"] = "Failed to start movement"
             return result
         response_time = (time.time() - start_time) * 1000
@@ -1050,7 +1033,7 @@ def execute_movement_test(
         result["position_changed"] = position_changed
         result["success"] = True
 
-    except requests.exceptions.Timeout:
+    except CameraTimeout:
         result["error"] = "Network timeout"
         result["error_category"] = CameraErrorCategory.TIMEOUT.value
     except Exception as e:
@@ -1061,7 +1044,7 @@ def execute_movement_test(
 
 
 def get_presets_list(camera_ip: str, username: str, password: str) -> dict:
-    """Get list of presets from the camera via the ISAPI adapter.
+    """Get list of presets from the camera via the mira-camera SDK.
 
     Args:
         camera_ip: IP address of the camera
@@ -1079,7 +1062,7 @@ def get_presets_list(camera_ip: str, username: str, password: str) -> dict:
         "error": None,
     }
 
-    client = HikvisionISAPIClient(camera_ip, username, password, timeout=PTZ_API_TIMEOUT)
+    client = MiraCameraDevice(camera_ip, username, password, timeout=PTZ_API_TIMEOUT)
 
     try:
         start_time = time.time()
@@ -1101,22 +1084,22 @@ def get_presets_list(camera_ip: str, username: str, password: str) -> dict:
         result["count"] = len(presets)
         result["success"] = True
 
-    except HikvisionHTTPError as e:
-        if e.status_code == 401:
+    except CameraUnauthorized:
+        result["error"] = "Authentication failed"
+        result["error_category"] = CameraErrorCategory.AUTH_FAILED.value
+    except CameraRejected as e:
+        if e.status == 401:
             result["error"] = "Authentication failed"
             result["error_category"] = CameraErrorCategory.AUTH_FAILED.value
         else:
-            result["error"] = f"HTTP {e.status_code}"
+            result["error"] = f"HTTP {e.status}"
             result["error_category"] = CameraErrorCategory.API_ERROR.value
-    except HikvisionParseError as e:
+    except CameraParseError as e:
         result["error"] = f"Invalid XML response: {e}"
         result["error_category"] = CameraErrorCategory.INVALID_XML.value
-    except HikvisionTransportError as e:
+    except CameraError as e:
         result["error"] = str(e)
         result["error_category"] = classify_ptz_error(e).value
-    except HikvisionError as e:
-        result["error"] = str(e)
-        result["error_category"] = CameraErrorCategory.API_ERROR.value
 
     return result
 

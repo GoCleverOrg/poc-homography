@@ -5,7 +5,7 @@ the same method names and parameter names for the overlapping PTZ-read/PTZ-write
 operations (so any ``CameraDevice`` also satisfies ``CameraController``) while
 adding identity/health, optics, presets, and capture operations.
 
-Infrastructure implementations (e.g. the Hikvision ISAPI adapter) provide the
+Infrastructure implementations (e.g. the mira-camera SDK adapter) provide the
 concrete hardware communication. Value-object types are imported only under
 ``TYPE_CHECKING`` to avoid runtime import cost and import cycles.
 """
@@ -208,25 +208,7 @@ class CameraDevice(Protocol):
         """
         ...
 
-    def position3d(
-        self,
-        start_x: float,
-        start_y: float,
-        end_x: float,
-        end_y: float,
-    ) -> None:
-        """Issue a 3D drag-zoom positioning command.
-
-        Args:
-            start_x: Drag-box start X coordinate.
-            start_y: Drag-box start Y coordinate.
-            end_x: Drag-box end X coordinate.
-            end_y: Drag-box end Y coordinate.
-
-        Raises:
-            CameraControllerError: If the command fails.
-        """
-        ...
+    def area_zoom(self, x1: float, y1: float, x2: float, y2: float) -> None: ...
 
     # --- Optics read / write ----------------------------------------------
 
@@ -246,28 +228,6 @@ class CameraDevice(Protocol):
 
         Args:
             focus: Target focus position in raw lens steps.
-
-        Raises:
-            CameraControllerError: If the command fails or is unsupported.
-        """
-        ...
-
-    def set_iris(self, level: int) -> None:
-        """Set the iris level.
-
-        Args:
-            level: Target iris level.
-
-        Raises:
-            CameraControllerError: If the command fails or is unsupported.
-        """
-        ...
-
-    def set_exposure(self, exposure_type: str) -> None:
-        """Set the exposure mode.
-
-        Args:
-            exposure_type: Target exposure type (e.g. ``"auto"``).
 
         Raises:
             CameraControllerError: If the command fails or is unsupported.

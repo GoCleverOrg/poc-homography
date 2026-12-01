@@ -6,15 +6,13 @@ Quick script to check camera tilt values.
 from __future__ import annotations
 
 from poc_homography.camera_config import PASSWORD, USERNAME, get_camera_configs
-from poc_homography.infrastructure.clients.hikvision.isapi_client import (
-    HikvisionISAPIClient,
-)
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
 print("Checking camera tilt angles...")
 print("=" * 60)
 
 for cam_info in get_camera_configs():
-    camera = HikvisionISAPIClient(cam_info["ip"], USERNAME, PASSWORD)
+    camera = MiraCameraDevice(cam_info["ip"], USERNAME, PASSWORD)
 
     status = camera.get_ptz_status()
 

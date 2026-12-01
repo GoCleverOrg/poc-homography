@@ -352,6 +352,24 @@ class TestClassifyPtzError:
         exc = requests.exceptions.ConnectionError("Failed to connect")
         assert classify_ptz_error(exc) == CameraErrorCategory.API_ERROR
 
+    def test_sdk_errors(self):
+        from mira_camera import (
+            CameraParseError,
+            CameraRejected,
+            CameraTimeout,
+            CameraUnauthorized,
+            CameraUnreachable,
+        )
+
+        assert classify_ptz_error(CameraTimeout("slow")) == CameraErrorCategory.TIMEOUT
+        assert classify_ptz_error(CameraUnauthorized("no")) == CameraErrorCategory.AUTH_FAILED
+        assert (
+            classify_ptz_error(CameraRejected("no", status=401)) == CameraErrorCategory.AUTH_FAILED
+        )
+        assert classify_ptz_error(CameraRejected("no", status=500)) == CameraErrorCategory.API_ERROR
+        assert classify_ptz_error(CameraParseError("bad")) == CameraErrorCategory.INVALID_XML
+        assert classify_ptz_error(CameraUnreachable("down")) == CameraErrorCategory.API_ERROR
+
 
 # =============================================================================
 # Tests for get_screenshot_path
@@ -487,24 +505,22 @@ class TestGetScreenshotPath:
 class TestGetPresetsList:
     """Tests for the get_presets_list function.
 
-    ``get_presets_list`` now delegates to ``HikvisionISAPIClient.list_presets``
-    (the ISAPI adapter) instead of issuing its own ``requests.get``. These tests
-    drive the function's behavior contract by patching ``list_presets`` to return
-    presets or raise the adapter's typed errors. Transport internals (URL, digest
-    auth, timeout, XML parsing) are now the adapter's responsibility and are
-    covered by ``tests/infrastructure/test_hikvision_isapi.py``.
+    ``get_presets_list`` delegates to ``MiraCameraDevice.list_presets`` (the
+    mira-camera SDK adapter). These tests drive the function's behavior contract
+    by patching ``list_presets`` to return presets or raise the SDK's typed
+    errors. Transport internals belong to the SDK.
     """
 
     @staticmethod
     def _patch_list_presets(monkeypatch, result=None, *, raises=None):
-        from poc_homography.infrastructure.clients.hikvision import HikvisionISAPIClient
+        from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
         def fake_list_presets(self):
             if raises is not None:
                 raise raises
             return result or []
 
-        monkeypatch.setattr(HikvisionISAPIClient, "list_presets", fake_list_presets)
+        monkeypatch.setattr(MiraCameraDevice, "list_presets", fake_list_presets)
 
     @staticmethod
     def _preset(preset_id, name, pan, tilt, zoom):
@@ -549,9 +565,9 @@ class TestGetPresetsList:
 
     def test_401_response_returns_auth_failed(self, monkeypatch):
         """A 401 from the adapter should return AUTH_FAILED error."""
-        from poc_homography.infrastructure.clients.hikvision import HikvisionHTTPError
+        from mira_camera import CameraUnauthorized
 
-        self._patch_list_presets(monkeypatch, raises=HikvisionHTTPError(401))
+        self._patch_list_presets(monkeypatch, raises=CameraUnauthorized("denied", status=401))
 
         result = get_presets_list("192.168.1.100", "admin", "wrong_password")
 
@@ -561,9 +577,9 @@ class TestGetPresetsList:
 
     def test_non_200_response_returns_api_error(self, monkeypatch):
         """A non-200/401 HTTP error should return API_ERROR."""
-        from poc_homography.infrastructure.clients.hikvision import HikvisionHTTPError
+        from mira_camera import CameraRejected
 
-        self._patch_list_presets(monkeypatch, raises=HikvisionHTTPError(500))
+        self._patch_list_presets(monkeypatch, raises=CameraRejected("rejected", status=500))
 
         result = get_presets_list("192.168.1.100", "admin", "password")
 
@@ -573,11 +589,9 @@ class TestGetPresetsList:
 
     def test_timeout_returns_timeout_error(self, monkeypatch):
         """A transport timeout should classify as TIMEOUT."""
-        from poc_homography.infrastructure.clients.hikvision import HikvisionTransportError
+        from mira_camera import CameraTimeout
 
-        self._patch_list_presets(
-            monkeypatch, raises=HikvisionTransportError("Connection timed out")
-        )
+        self._patch_list_presets(monkeypatch, raises=CameraTimeout("Connection timed out"))
 
         result = get_presets_list("192.168.1.100", "admin", "password")
 
@@ -586,9 +600,9 @@ class TestGetPresetsList:
 
     def test_invalid_xml_returns_invalid_xml_error(self, monkeypatch):
         """An XML parse error should return INVALID_XML error."""
-        from poc_homography.infrastructure.clients.hikvision import HikvisionParseError
+        from mira_camera import CameraParseError
 
-        self._patch_list_presets(monkeypatch, raises=HikvisionParseError("bad xml"))
+        self._patch_list_presets(monkeypatch, raises=CameraParseError("bad xml"))
 
         result = get_presets_list("192.168.1.100", "admin", "password")
 
@@ -598,9 +612,9 @@ class TestGetPresetsList:
 
     def test_connection_error_returns_api_error(self, monkeypatch):
         """A generic transport failure should classify as API_ERROR."""
-        from poc_homography.infrastructure.clients.hikvision import HikvisionTransportError
+        from mira_camera import CameraUnreachable
 
-        self._patch_list_presets(monkeypatch, raises=HikvisionTransportError("Failed to connect"))
+        self._patch_list_presets(monkeypatch, raises=CameraUnreachable("Failed to connect"))
 
         result = get_presets_list("192.168.1.100", "admin", "password")
 

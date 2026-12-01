@@ -24,9 +24,7 @@ from poc_homography.camera_config import (
 )
 from poc_homography.camera_geometry import CameraGeometry
 from poc_homography.camera_parameters import CameraGeometryResult, CameraParameters
-from poc_homography.infrastructure.clients.hikvision.isapi_client import (
-    HikvisionISAPIClient,
-)
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 from poc_homography.types import Degrees, Pixels, Unitless
 
 
@@ -40,7 +38,7 @@ class HomographyVerifier:
             raise ValueError(f"Camera '{camera_name}' not found")
 
         # Get camera status
-        self.camera = HikvisionISAPIClient(self.cam_info["ip"], USERNAME, PASSWORD)
+        self.camera = MiraCameraDevice(self.cam_info["ip"], USERNAME, PASSWORD)
         self.status = self.camera.get_ptz_status()
 
         # RTSP setup

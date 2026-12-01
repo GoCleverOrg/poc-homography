@@ -52,6 +52,7 @@ from camera_diagnostic.services import (
 from camera_survey.ptz import create_ptz_camera
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from mira_camera import CameraUnreachable
 from sqlalchemy.orm import Session
 
 from api.deps import get_current_user, get_db_session
@@ -73,10 +74,7 @@ from poc_homography.camera_config import (
     get_tenant_by_id,
     get_tenant_credentials,
 )
-from poc_homography.infrastructure.clients.hikvision import (
-    HikvisionISAPIClient,
-    HikvisionTransportError,
-)
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 from poc_homography.infrastructure.models.user import UserModel
 
 logger = logging.getLogger(__name__)
@@ -321,7 +319,7 @@ def _run_ptz_test(
         result.error_category = CameraErrorCategory.INVALID_RESPONSE.value
         return result
 
-    ptz = HikvisionISAPIClient(camera_ip, username, password)
+    ptz = MiraCameraDevice(camera_ip, username, password, camera_id=camera_name)
     initial_status: dict | None = None
     try:
         start_time = time.time()
@@ -359,7 +357,7 @@ def _run_ptz_test(
             "movement_tests_failed": tests_failed,
             "presets_count": presets_result.get("count", 0),
         }
-    except HikvisionTransportError as e:
+    except CameraUnreachable as e:
         result.status = DiagnosticTestStatus.FAIL
         result.error_message = str(e)
         result.error_category = classify_ptz_error(e).value
@@ -682,7 +680,7 @@ def api_test_ptz(
         return validation
     camera, camera_ip, username, password = validation
 
-    ptz = HikvisionISAPIClient(camera_ip, username, password)
+    ptz = MiraCameraDevice(camera_ip, username, password, camera_id=camera_name)
 
     response_data: dict = {
         "camera_name": camera_name,
@@ -714,7 +712,7 @@ def api_test_ptz(
                 "zoom": initial_status["zoom"],
             }
             response_data["initial_position"] = status_result["data"].copy()
-        except HikvisionTransportError as e:
+        except CameraUnreachable as e:
             status_result["error"] = str(e)
             status_result["error_category"] = classify_ptz_error(e).value
         except Exception as e:

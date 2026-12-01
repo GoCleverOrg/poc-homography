@@ -8,6 +8,7 @@ from pathlib import Path  # noqa: TC003 (runtime type used by typer.Option)
 from typing import TYPE_CHECKING
 
 import typer
+from mira_camera import CameraError
 
 from poc_homography.calibration import TARGET_ERROR_THRESHOLD_PX
 from poc_homography.camera import CameraIntrinsics, PTZStatus, compute_intrinsics
@@ -19,8 +20,7 @@ from poc_homography.camera_config import (
     get_tenant_credentials,
 )
 from poc_homography.cli.main import camera_app
-from poc_homography.domain.protocols.camera_controller import CameraControllerError
-from poc_homography.infrastructure.clients.hikvision.isapi_client import HikvisionISAPIClient
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 from poc_homography.map_points import GCPRegistry
 from poc_homography.types import Degrees, Millimeters, Pixels, Unitless
 from poc_homography.validation import load_gcps_from_yaml, validate_model
@@ -91,11 +91,10 @@ def intrinsics_command(
         )
         raise typer.Exit(1)
 
-    # Query live PTZ state (and optics/capabilities) via the ISAPI adapter
-    client = HikvisionISAPIClient(cam_info["ip"], username, password)
+    client = MiraCameraDevice(cam_info["ip"], username, password, camera_id=cam_info["id"])
     try:
         ptz_state = client.get_ptz_status()
-    except CameraControllerError as e:
+    except CameraError as e:
         typer.echo(f"Error: {e}", err=True)
         raise typer.Exit(1)
 
@@ -103,7 +102,7 @@ def intrinsics_command(
     capabilities: CameraCapabilities | None = None
     try:
         capabilities = client.get_capabilities()
-    except CameraControllerError:
+    except CameraError:
         capabilities = None
 
     # Compute intrinsics from the live zoom level

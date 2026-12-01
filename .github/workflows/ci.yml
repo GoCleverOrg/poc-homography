@@ -6,11 +6,27 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.ORG_CODEARTIFACT_READ_ROLE }}
+          aws-region: eu-west-1
+
+      - name: Shared registry token
+        run: |
+          token="$(aws codeartifact get-authorization-token --domain "${{ vars.ORG_CODEARTIFACT_DOMAIN }}" --domain-owner "${{ vars.ORG_CODEARTIFACT_DOMAIN_OWNER }}" --duration-seconds 3600 --query authorizationToken --output text)"
+          echo "::add-mask::${token}"
+          echo "UV_INDEX_GOCLEVER_SHARED_USERNAME=aws" >> "$GITHUB_ENV"
+          echo "UV_INDEX_GOCLEVER_SHARED_PASSWORD=${token}" >> "$GITHUB_ENV"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v4

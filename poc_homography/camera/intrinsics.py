@@ -3,7 +3,7 @@ Camera intrinsics computation from PTZ status.
 
 This module computes a camera's intrinsic matrix from a zoom level and sensor
 parameters. Querying the live PTZ position is delegated to
-:class:`poc_homography.infrastructure.clients.hikvision.isapi_client.HikvisionISAPIClient`;
+:class:`poc_homography.infrastructure.clients.mira_camera_device.MiraCameraDevice`;
 this module no longer talks to camera hardware directly.
 """
 
