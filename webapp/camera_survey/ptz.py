@@ -1,8 +1,8 @@
 """PTZ camera abstraction layer for the camera survey app.
 
 Provides a slim webapp-facing wrapper (:class:`HikvisionPTZCamera`) around the
-DDD :class:`HikvisionISAPIClient` adapter. All ISAPI protocol details (paths,
-namespaces, raw x10 unit conversions) live inside the adapter; this module only
+DDD :class:`MiraCameraDevice` adapter over the mira-camera SDK, which owns every
+camera protocol detail; this module only
 adapts the adapter's DDD value objects to the legacy webapp surface
 (:class:`PTZPosition`, :class:`DeviceInfo`) the survey service expects.
 """
@@ -13,9 +13,10 @@ import logging
 import os
 from typing import TYPE_CHECKING
 
+from mira_camera import CameraError
+
 from poc_homography.camera_config import get_tenant_credentials
-from poc_homography.infrastructure.clients.hikvision import HikvisionISAPIClient
-from poc_homography.infrastructure.clients.hikvision.isapi_errors import HikvisionError
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
 from .models import CameraCapabilities, DeviceInfo, PTZPosition
 
@@ -58,7 +59,7 @@ def _to_position(state: PTZState | None) -> PTZPosition | None:
 
 
 class HikvisionPTZCamera(BasePTZCamera):
-    """Slim webapp wrapper around :class:`HikvisionISAPIClient`.
+    """Slim webapp wrapper around :class:`MiraCameraDevice`.
 
     Preserves the legacy webapp-facing method surface (``get_status``,
     ``move_to_position``, ``get_capabilities``, ``wait_for_stabilization``,
@@ -101,7 +102,7 @@ class HikvisionPTZCamera(BasePTZCamera):
                 "environment variables."
             )
 
-        self.client = HikvisionISAPIClient(camera_ip, username, password)
+        self.client = MiraCameraDevice(camera_ip, username, password, camera_id=camera_name)
 
     # --- Legacy webapp-facing surface --------------------------------------
 
@@ -113,7 +114,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         """
         try:
             return _to_position(self.client.get_ptz_status())
-        except HikvisionError as e:
+        except CameraError as e:
             logger.error("Failed to get PTZ status for %s: %s", self.camera_name, e)
             return None
 
@@ -125,7 +126,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         does not carry, without reaching into ``self.client``.
 
         Raises:
-            HikvisionError: If the adapter call fails.
+            CameraError: If the adapter call fails.
         """
         return self.client.get_ptz_status()
 
@@ -143,7 +144,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         try:
             self.client.move_absolute(pan, tilt, zoom)
             return True
-        except HikvisionError as e:
+        except CameraError as e:
             logger.error("Failed to move %s to position: %s", self.camera_name, e)
             return False
 
@@ -154,7 +155,7 @@ class HikvisionPTZCamera(BasePTZCamera):
             The DDD :class:`CameraCapabilities` reported by the camera.
 
         Raises:
-            HikvisionError: If the capability query fails. No fabricated
+            CameraError: If the capability query fails. No fabricated
                 defaults are returned.
         """
         return self.client.get_capabilities()
@@ -170,7 +171,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         """
         try:
             return _to_position(self.client.wait_for_stabilization(timeout_s=max_wait))
-        except HikvisionError as e:
+        except CameraError as e:
             logger.error("Failed waiting for stabilization on %s: %s", self.camera_name, e)
             return None
 
@@ -183,7 +184,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         try:
             info = self.client.get_device_info()
             return DeviceInfo(**info.to_dict())
-        except HikvisionError as e:
+        except CameraError as e:
             logger.error("Failed to get device info for %s: %s", self.camera_name, e)
             return None
 
@@ -201,7 +202,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         try:
             self.client.move_continuous(pan, tilt, zoom)
             return True
-        except HikvisionError as e:
+        except CameraError as e:
             logger.error("Failed move_continuous for %s: %s", self.camera_name, e)
             return False
 
@@ -214,7 +215,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         try:
             self.client.stop()
             return True
-        except HikvisionError as e:
+        except CameraError as e:
             logger.error("Failed stop_movement for %s: %s", self.camera_name, e)
             return False
 
@@ -245,7 +246,7 @@ class HikvisionPTZCamera(BasePTZCamera):
         return self.client.get_stream_profiles()
 
     def capture_snapshot(self) -> bytes:
-        """Capture a JPEG still via the ISAPI picture endpoint.
+        """Capture a JPEG still from the camera.
 
         Returns:
             Raw JPEG bytes.
@@ -277,7 +278,7 @@ def create_ptz_camera(
             global ``CAMERA_USERNAME``/``CAMERA_PASSWORD`` fallback is used.
 
     Returns:
-        A :class:`HikvisionPTZCamera` wrapping a :class:`HikvisionISAPIClient`.
+        A :class:`HikvisionPTZCamera` wrapping a :class:`MiraCameraDevice`.
 
     Raises:
         ValueError: If camera credentials are not set.

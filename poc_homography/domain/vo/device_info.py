@@ -3,12 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
-
-from poc_homography.domain.vo._xml import find_text
-
-if TYPE_CHECKING:
-    from xml.etree.ElementTree import Element
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -44,32 +39,6 @@ class DeviceInfo:
     hardware_version: str | None
     platform_name: str | None
     manufacturer: str | None
-
-    @classmethod
-    def from_element(cls, elem: Element) -> DeviceInfo:
-        """Build :class:`DeviceInfo` from a ``DeviceInfo`` element.
-
-        Args:
-            elem: The ISAPI ``DeviceInfo`` root element.
-
-        Returns:
-            A populated :class:`DeviceInfo`.
-        """
-        return cls(
-            model=find_text(elem, "model"),
-            serial_number=find_text(elem, "serialNumber"),
-            mac_address=find_text(elem, "macAddress"),
-            firmware_version=find_text(elem, "firmwareVersion"),
-            device_name=find_text(elem, "deviceName"),
-            device_type=find_text(elem, "deviceType"),
-            device_id=find_text(elem, "deviceID"),
-            device_description=find_text(elem, "deviceDescription"),
-            encoder_version=find_text(elem, "encoderVersion"),
-            boot_version=find_text(elem, "bootVersion"),
-            hardware_version=find_text(elem, "hardwareVersion"),
-            platform_name=find_text(elem, "platformName"),
-            manufacturer=find_text(elem, "manufacturer"),
-        )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""

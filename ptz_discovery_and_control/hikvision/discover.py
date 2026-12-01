@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Standalone ISAPI endpoint discovery CLI.
+"""Standalone camera capability discovery CLI.
 
-Replaces the retired ``hikvision_ptz_discovery`` script: it builds a
-:class:`HikvisionISAPIClient` from command-line arguments and prints the HTTP
-status of each well-known ISAPI endpoint, reusing the adapter's
-:meth:`HikvisionISAPIClient.discover_endpoints`.
+Builds a :class:`mira_camera.Camera` from command-line arguments and prints
+which SDK operations the camera driver supports, plus its health.
 
 Usage::
 
@@ -15,32 +13,22 @@ from __future__ import annotations
 
 import sys
 
-from poc_homography.infrastructure.clients.hikvision.isapi_client import (
-    HikvisionISAPIClient,
-)
+from mira_camera import Camera
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Probe a camera's ISAPI endpoints and print one ``path -> status`` per line.
-
-    Args:
-        argv: Optional argument vector (``[ip, username, password]``); defaults
-            to ``sys.argv[1:]``.
-
-    Returns:
-        Process exit code (``0`` on success, ``2`` on bad arguments).
-    """
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 3:
         print("Usage: python -m ptz_discovery_and_control.hikvision.discover IP USER PASS")
         return 2
 
     ip, username, password = args
-    client = HikvisionISAPIClient(ip, username, password)
-    results = client.discover_endpoints()
-    for path, status_code in results.items():
-        print(f"{status_code:>4}  {path}")
-    return 0
+    camera = Camera(ip, "hikvision", ip, username, password)
+    for capability in camera.capabilities():
+        print(f"supported  {capability}")
+    health = camera.health()
+    print(f"health     ok={health['ok']} latency_ms={health.get('latency_ms')}")
+    return 0 if health["ok"] else 1
 
 
 if __name__ == "__main__":

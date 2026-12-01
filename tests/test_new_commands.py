@@ -18,14 +18,12 @@ import os
 import time
 
 from poc_homography.camera_config import CAMERAS, PASSWORD, USERNAME
-from poc_homography.infrastructure.clients.hikvision.isapi_client import (
-    HikvisionISAPIClient,
-)
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
 
 def main() -> None:
     cam_info = CAMERAS[0]
-    camera = HikvisionISAPIClient(cam_info["ip"], USERNAME, PASSWORD)
+    camera = MiraCameraDevice(cam_info["ip"], USERNAME, PASSWORD)
 
     print(f"Connecting to {cam_info.get('name', 'Camera')} ({cam_info['ip']})")
     status = camera.get_ptz_status()
@@ -45,7 +43,7 @@ def main() -> None:
         camera.move_absolute(pan=56.5, tilt=-3.7, zoom=1.0)
         time.sleep(5)  # Wait for camera to complete movement
         print("RUN_3D=1 detected — running 3D position/zoom command (may move the camera).")
-        camera.position3d(start_x=34, start_y=223, end_x=60, end_y=178)
+        camera.area_zoom(34 / 255, 1 - 223 / 255, 60 / 255, 1 - 178 / 255)
         print("3D command sent")
     else:
         print("Skipping 3D command. To enable, set RUN_3D=1 in the environment.")

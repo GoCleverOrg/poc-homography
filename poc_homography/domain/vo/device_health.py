@@ -3,17 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
-
-from poc_homography.domain.vo._xml import find_child, find_text
-
-if TYPE_CHECKING:
-    from xml.etree.ElementTree import Element
+from typing import Any
 
 
-def _int_at(elem: Element, *path: str) -> int:
-    """Return the integer text at ``path`` under ``elem``, defaulting to 0."""
-    return int(find_text(elem, *path) or 0)
+def _opt_int(value: Any) -> int | None:
+    return int(value) if value is not None else None
 
 
 @dataclass(frozen=True)
@@ -45,27 +39,6 @@ class LensOdometry:
     camera_run_total_time: int
     pan_total_rounds: int
     tilt_total_rounds: int
-
-    @classmethod
-    def from_element(cls, elem: Element) -> LensOdometry:
-        """Build :class:`LensOdometry` from a ``DeviceStatus`` root element."""
-        camera = find_child(elem, "CameraList", "Camera")
-        dome = find_child(elem, "DomeInfoList", "DomeInfo")
-        camera = camera if camera is not None else elem
-        dome = dome if dome is not None else elem
-        return cls(
-            zoom_reverse_times=_int_at(camera, "zoomReverseTimes"),
-            zoom_total_steps=_int_at(camera, "zoomTotalSteps"),
-            focus_reverse_times=_int_at(camera, "focusReverseTimes"),
-            focus_total_steps=_int_at(camera, "focusTotalSteps"),
-            iris_shift_times=_int_at(camera, "irisShiftTimes"),
-            iris_total_steps=_int_at(camera, "irisTotalSteps"),
-            icr_shift_times=_int_at(camera, "icrShiftTimes"),
-            lens_intir_times=_int_at(camera, "lensIntirTimes"),
-            camera_run_total_time=_int_at(camera, "cameraRunTotalTime"),
-            pan_total_rounds=_int_at(dome, "panTotalRounds"),
-            tilt_total_rounds=_int_at(dome, "tiltTotalRounds"),
-        )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -118,25 +91,10 @@ class DeviceHealth:
     uptime_seconds: int
     cpu_utilization: int
     memory_usage: int
-    fan_state: int
-    heat_state: int
-    total_reboot_count: int
-    odometry: LensOdometry
-
-    @classmethod
-    def from_element(cls, elem: Element) -> DeviceHealth:
-        """Build :class:`DeviceHealth` from a ``DeviceStatus`` root element."""
-        dome = find_child(elem, "DomeInfoList", "DomeInfo")
-        dome = dome if dome is not None else elem
-        return cls(
-            uptime_seconds=_int_at(elem, "deviceUpTime"),
-            cpu_utilization=_int_at(elem, "CPUList", "CPU", "cpuUtilization"),
-            memory_usage=_int_at(elem, "MemoryList", "Memory", "memoryUsage"),
-            fan_state=_int_at(dome, "fanState"),
-            heat_state=_int_at(dome, "heatState"),
-            total_reboot_count=_int_at(elem, "totalRebootCount"),
-            odometry=LensOdometry.from_element(elem),
-        )
+    fan_state: int | None = None
+    heat_state: int | None = None
+    total_reboot_count: int | None = None
+    odometry: LensOdometry | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -147,7 +105,7 @@ class DeviceHealth:
             "fan_state": self.fan_state,
             "heat_state": self.heat_state,
             "total_reboot_count": self.total_reboot_count,
-            "odometry": self.odometry.to_dict(),
+            "odometry": self.odometry.to_dict() if self.odometry is not None else None,
         }
 
     @classmethod
@@ -157,8 +115,8 @@ class DeviceHealth:
             uptime_seconds=int(data["uptime_seconds"]),
             cpu_utilization=int(data["cpu_utilization"]),
             memory_usage=int(data["memory_usage"]),
-            fan_state=int(data["fan_state"]),
-            heat_state=int(data["heat_state"]),
-            total_reboot_count=int(data["total_reboot_count"]),
-            odometry=LensOdometry.from_dict(data["odometry"]),
+            fan_state=_opt_int(data.get("fan_state")),
+            heat_state=_opt_int(data.get("heat_state")),
+            total_reboot_count=_opt_int(data.get("total_reboot_count")),
+            odometry=LensOdometry.from_dict(data["odometry"]) if data.get("odometry") else None,
         )

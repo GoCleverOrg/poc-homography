@@ -1,7 +1,7 @@
 """Live single-camera calibration-sweep capture CLI command (#344).
 
 Pure composition of existing pieces: load a :class:`SurveyPlanConfig` sidecar,
-resolve and build a live :class:`HikvisionISAPIClient`, drive ONE camera through
+resolve and build a live :class:`MiraCameraDevice`, drive ONE camera through
 the nine-phase calibration sweep via :func:`execute_survey` (which already
 brackets the sweep in :func:`preserve_ptz_position`), routing every frame to a
 :class:`PostgresPhaseSink` (MinIO image + Neon ``clean_plate_frames`` row), then
@@ -32,8 +32,8 @@ from poc_homography.domain.entities.survey.survey_run import SurveyRun
 from poc_homography.domain.enums import CameraSpec
 from poc_homography.domain.vo.credential import Credential
 from poc_homography.domain.vo.survey_plan_config import SurveyPlanConfig
-from poc_homography.infrastructure.clients.hikvision.isapi_client import HikvisionISAPIClient
 from poc_homography.infrastructure.clients.minio_frame_store import MinioFrameStore
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 from poc_homography.infrastructure.database import get_session
 from poc_homography.infrastructure.repositories.repo_postgres_survey_run import (
     RepoPostgresSurveyRun,
@@ -84,7 +84,7 @@ def calibrate_capture_command(
     Drive ONE live camera through the calibration sweep and persist its frames.
 
     Loads the plan-config sidecar, resolves the camera and its tenant
-    credentials, builds a live ISAPI client, and runs the nine-phase sweep with
+    credentials, builds a live mira-camera client, and runs the nine-phase sweep with
     a Postgres+MinIO sink so every frame lands in ``clean_plate_frames`` (image
     in MinIO, metadata in Neon). The ``survey_runs`` header and the plan-config
     sidecar are upserted on completion. PTZ position is restored by the runner.
@@ -136,7 +136,7 @@ def calibrate_capture_command(
         ip_address=cam_info["ip"],
     )
     try:
-        client = HikvisionISAPIClient.from_config(camera_config)
+        client = MiraCameraDevice.from_config(camera_config)
     except ValueError as e:
         typer.echo(f"Error: {e}", err=True)
         raise typer.Exit(1)

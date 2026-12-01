@@ -43,7 +43,7 @@ _PTZ_COMMANDS = frozenset(
         "set_focus",
         "stop",
         "goto_preset",
-        "position3d",
+        "area_zoom",
     }
 )
 

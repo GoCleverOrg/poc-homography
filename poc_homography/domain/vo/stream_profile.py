@@ -3,15 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from poc_homography.domain.vo._xml import find_all, find_child, find_text
 from poc_homography.types import Pixels
-
-if TYPE_CHECKING:
-    from xml.etree.ElementTree import Element
-
-_FPS_SCALE = 100
 
 
 @dataclass(frozen=True)
@@ -34,37 +28,9 @@ class StreamProfile:
     width: Pixels
     height: Pixels
     fps: float
-    bitrate_kbps: int
-    quality_control: str
+    bitrate_kbps: int | None
+    quality_control: str | None
     transports: list[str]
-
-    @classmethod
-    def from_element(cls, elem: Element) -> StreamProfile:
-        """Build :class:`StreamProfile` from a ``StreamingChannel`` element."""
-        video = find_child(elem, "Video")
-        video = video if video is not None else elem
-
-        raw_fps = find_text(video, "maxFrameRate")
-        fps = (int(raw_fps) / _FPS_SCALE) if raw_fps is not None else 0.0
-
-        bitrate = find_text(video, "vbrUpperCap") or find_text(video, "constantBitRate")
-
-        transports: list[str] = []
-        for control in find_all(elem, "Transport", "ControlProtocolList", "ControlProtocol"):
-            value = find_text(control, "streamingTransport")
-            if value is not None:
-                transports.append(value)
-
-        return cls(
-            channel_id=int(find_text(elem, "id") or 0),
-            codec=find_text(video, "videoCodecType") or "",
-            width=Pixels(int(find_text(video, "videoResolutionWidth") or 0)),
-            height=Pixels(int(find_text(video, "videoResolutionHeight") or 0)),
-            fps=fps,
-            bitrate_kbps=int(bitrate) if bitrate is not None else 0,
-            quality_control=find_text(video, "videoQualityControlType") or "",
-            transports=transports,
-        )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -88,7 +54,9 @@ class StreamProfile:
             width=Pixels(int(data["width"])),
             height=Pixels(int(data["height"])),
             fps=float(data["fps"]),
-            bitrate_kbps=int(data["bitrate_kbps"]),
-            quality_control=data["quality_control"],
-            transports=list(data["transports"]),
+            bitrate_kbps=int(data["bitrate_kbps"])
+            if data.get("bitrate_kbps") is not None
+            else None,
+            quality_control=data.get("quality_control"),
+            transports=list(data.get("transports") or []),
         )

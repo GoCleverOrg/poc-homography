@@ -13,7 +13,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 
 # Install production dependencies (no dev group, no editable install)
-RUN uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=secret,id=codeartifact_shared \
+    UV_INDEX_GOCLEVER_SHARED_USERNAME=aws \
+    UV_INDEX_GOCLEVER_SHARED_PASSWORD="$(cat /run/secrets/codeartifact_shared)" \
+    uv sync --frozen --no-dev --no-install-project
 
 # Copy application source
 COPY poc_homography/ poc_homography/
@@ -24,7 +27,10 @@ COPY alembic/         alembic/
 COPY alembic.ini      alembic.ini
 
 # Install the project itself (into the same venv)
-RUN uv sync --frozen --no-dev
+RUN --mount=type=secret,id=codeartifact_shared \
+    UV_INDEX_GOCLEVER_SHARED_USERNAME=aws \
+    UV_INDEX_GOCLEVER_SHARED_PASSWORD="$(cat /run/secrets/codeartifact_shared)" \
+    uv sync --frozen --no-dev
 
 
 # ---- runtime stage ----

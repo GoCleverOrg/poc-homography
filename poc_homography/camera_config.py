@@ -14,6 +14,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mira_camera import Camera
+
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
@@ -632,8 +634,8 @@ def get_rtsp_url(camera_name: str, stream_type: str = "main") -> str | None:
             "environment variables, or set global CAMERA_USERNAME/CAMERA_PASSWORD as fallback."
         )
 
-    channel = "101" if stream_type == "main" else "102"
-    return f"rtsp://{username}:{password}@{cam['ip']}:554/Streaming/Channels/{channel}"
+    camera = Camera(cam.get("id") or camera_name, "hikvision", cam["ip"], username, password)
+    return camera.stream_url("main" if stream_type == "main" else "sub", with_credentials=True)
 
 
 # Validation

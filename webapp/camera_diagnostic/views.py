@@ -12,13 +12,13 @@ import uuid
 from datetime import datetime, timezone
 
 import cv2
-import requests
 from camera_survey.ptz import create_ptz_camera
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
+from mira_camera import CameraTimeout
 
 from poc_homography.camera_config import (
     get_camera_by_id,
@@ -29,7 +29,7 @@ from poc_homography.camera_config import (
     get_tenant_by_id,
     get_tenant_credentials,
 )
-from poc_homography.infrastructure.clients.hikvision import HikvisionISAPIClient
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 
 from .models import (
     STRESS_TEST_PRESETS,
@@ -575,7 +575,7 @@ def api_test_ptz(request: HttpRequest, camera_name: str) -> JsonResponse:
     camera, camera_ip, username, password = validation_result
 
     # Initialize PTZ controller
-    ptz = HikvisionISAPIClient(camera_ip, username, password)
+    ptz = MiraCameraDevice(camera_ip, username, password, camera_id=camera_name)
 
     response_data = {
         "camera_name": camera_name,
@@ -610,7 +610,7 @@ def api_test_ptz(request: HttpRequest, camera_name: str) -> JsonResponse:
             }
             response_data["initial_position"] = status_result["data"].copy()
 
-        except requests.exceptions.Timeout:
+        except CameraTimeout:
             status_result["error"] = "Network timeout"
             status_result["error_category"] = CameraErrorCategory.TIMEOUT.value
         except Exception as e:
@@ -1073,7 +1073,7 @@ def _run_ptz_test(
         result.error_category = CameraErrorCategory.INVALID_RESPONSE.value
         return result
 
-    ptz = HikvisionISAPIClient(camera_ip, username, password)
+    ptz = MiraCameraDevice(camera_ip, username, password, camera_id=camera_name)
     initial_status: dict | None = None
 
     try:
@@ -1117,7 +1117,7 @@ def _run_ptz_test(
             "presets_count": presets_result.get("count", 0),
         }
 
-    except requests.exceptions.Timeout:
+    except CameraTimeout:
         result.status = DiagnosticTestStatus.FAIL
         result.error_message = "Network timeout"
         result.error_category = CameraErrorCategory.TIMEOUT.value

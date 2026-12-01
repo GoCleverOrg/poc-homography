@@ -12,9 +12,7 @@ import numpy as np
 from poc_homography.camera_config import PASSWORD, USERNAME, get_camera_by_name, get_camera_configs
 from poc_homography.camera_geometry import CameraGeometry
 from poc_homography.camera_parameters import CameraParameters
-from poc_homography.infrastructure.clients.hikvision.isapi_client import (
-    HikvisionISAPIClient,
-)
+from poc_homography.infrastructure.clients.mira_camera_device import MiraCameraDevice
 from poc_homography.types import Degrees, Pixels, Unitless
 
 
@@ -32,7 +30,7 @@ def debug_homography(camera_name: str, height: float = 5.0):
         print(f"Camera '{camera_name}' not found. Available: {', '.join(available)}")
         return
 
-    camera = HikvisionISAPIClient(cam_info["ip"], USERNAME, PASSWORD)
+    camera = MiraCameraDevice(cam_info["ip"], USERNAME, PASSWORD)
 
     status = camera.get_ptz_status()
     print("\n1. CAMERA STATUS:")

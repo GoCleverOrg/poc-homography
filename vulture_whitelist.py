@@ -143,15 +143,10 @@ _.get_runs_by_camera_and_pose  # protocol-compliance (poc_homography/domain/prot
 
 # == adapter-api ==
 # Hikvision ISAPI adapter public surface (CameraDevice protocol + adapter; consumed by tests / api routers / discover CLI outside vulture scan)
-image_capabilities  # adapter-api (poc_homography/infrastructure/clients/hikvision/isapi_endpoints.py:113)
-_.auth  # adapter-api (poc_homography/infrastructure/clients/hikvision/isapi_transport.py:136)
-_.from_config  # adapter-api (poc_homography/infrastructure/clients/hikvision/isapi_client.py:119)
 _.goto_preset  # adapter-api (poc_homography/domain/protocols/camera_device.py:200)
-_.position3d  # adapter-api (poc_homography/domain/protocols/camera_device.py:211)
-_.set_iris  # adapter-api (poc_homography/domain/protocols/camera_device.py:255)
-_.set_exposure  # adapter-api (poc_homography/domain/protocols/camera_device.py:266)
-_assert_camera_device  # adapter-api (poc_homography/infrastructure/clients/hikvision/isapi_client.py:444)
-_.discover_endpoints  # adapter-api (poc_homography/infrastructure/clients/hikvision/isapi_client.py:397)
+_.area_zoom
+_.from_config
+_assert_camera_device
 _.get_ptz_state  # adapter-api (webapp/camera_survey/ptz.py:120)
 
 # == pg-adapter ==
