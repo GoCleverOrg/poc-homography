@@ -5,13 +5,12 @@ served from S3/MinIO (see [map_asset_storage.md](./map_asset_storage.md)); the
 remaining DVC-tracked artifacts were **test and survey fixtures**, which are now
 plain local files that are not version-controlled.
 
-## CI needs no fixtures
+## Checks need no fixtures
 
-`poe ci` is green with no fixtures present. Tests that depend on local fixtures
-guard themselves with `pytest.mark.skipif(...)` and **skip** when the files are
-absent — exactly as they did under DVC, since CI never ran `dvc pull`. CI runs
-`uv sync --group dev` then `uv run poe ci`; no fixture-acquisition step exists or
-is needed.
+Checks are not added to GitHub CI; they run locally with `uv sync --group dev`
+then `uv run poe ci`. `poe ci` is green with no fixtures present. Tests that
+depend on local fixtures guard themselves with `pytest.mark.skipif(...)` and
+**skip** when the files are absent, so no fixture-acquisition step is needed.
 
 ## Fixture locations
 

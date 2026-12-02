@@ -47,8 +47,8 @@ ISAPI reference, **Camera intrinsics and pose**, and the **Domain model**.
 - [map_asset_storage.md](./map_asset_storage.md) — the S3/MinIO `map-assets`
   bucket and the `hom maps upload` pipeline: env config, tenant-scoped object
   keys (`{tenant}/{map}.tif`), idempotency, and how to add a new map.
-- [test_fixtures.md](./test_fixtures.md) — how CI and local dev obtain test and
-  survey fixtures now that DVC is removed (CI needs none; tests skip when absent).
+- [test_fixtures.md](./test_fixtures.md) — how local dev obtains test and
+  survey fixtures now that DVC is removed (`uv run poe ci` needs none; tests skip when absent).
 
 ## Hikvision / PTZ
 
