@@ -164,7 +164,7 @@ separately on `DATABASE_URL`.
 uv run poe lint          # Ruff linter
 uv run poe typecheck     # Pyright
 uv run poe validate      # All checks (no tests)
-uv run poe ci            # Full CI pipeline
+uv run poe ci            # Full check pipeline, run locally (not in GitHub CI)
 ```
 
 ## License
